@@ -26,6 +26,7 @@ async def find_by_topic_id(topic_id: int):
         SELECT
             v.*,
             COALESCE(array_agg(DISTINCT vs.source_id) FILTER (WHERE vs.source_id IS NOT NULL), '{}') AS source_ids
+            
         FROM viz v
         LEFT JOIN viz_source vs ON vs.viz_id = v.id
         LEFT JOIN source src ON src.id = vs.source_id

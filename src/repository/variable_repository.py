@@ -76,9 +76,10 @@ async def set_variable_update_time(names: list[str]):
         UPDATE variable
         SET last_updated = NOW()
         WHERE name = ANY(%s)
-        RETURNING name;
+        RETURNING id;
     """
-    return await execute_update(query, (names,))
+    rows = await fetch_many(query, (names,))
+    return len(rows)
 
 
 async def set_variable_update_time_by_ids(variable_ids: list[int]):
@@ -90,7 +91,8 @@ async def set_variable_update_time_by_ids(variable_ids: list[int]):
         WHERE id = ANY(%s)
         RETURNING id;
     """
-    return await execute_update(query, (variable_ids,))
+    rows = await fetch_many(query, (variable_ids,))
+    return len(rows)
 
 
 async def delete(id):

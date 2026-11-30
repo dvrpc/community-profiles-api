@@ -44,7 +44,9 @@ async def execute_bulk_upsert(query, rows) -> dict | None:
                     "variable_ids": list(variable_ids),
                 }
     except psycopg.Error as e:
-        log.error(f"Database error executing bulk upsert:\n{query}\n{e}")
+        log.error(
+            f"Database error executing bulk upsert "
+            f"({len(rows)} rows, sample={rows[:1]}):\n{query}\n{e}")
         return None
 
 
