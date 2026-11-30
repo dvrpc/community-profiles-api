@@ -25,10 +25,14 @@ async def upsert_data(data: List[Data], geo_level, data_source):
         result = await data_repo.bulk_regional_upsert(data)
     else:
         result = await data_repo.bulk_upsert(data)
-    if result:
-        variable_ids = list(set(result["variable_ids"]))
-        updated_variables = await variable_repo.set_variable_update_time_by_ids(variable_ids)
-        log.info(f"{len(updated_variables)} variables updated by upsert")
+    if not result:
+        log.error(
+            f"{data_source} | {geo_level}: Bulk upsert failed for {len(data)} rows")
+        raise RuntimeError(
+            f"{data_source} | {geo_level}: Bulk upsert failed for {len(data)} rows")
+    variable_ids = list(set(result["variable_ids"]))
+    updated_count = await variable_repo.set_variable_update_time_by_ids(variable_ids)
+    log.info(f"{updated_count} variables updated by upsert")
 
 
 
@@ -77,7 +81,7 @@ async def remove_stale_sql_vars(variable_map, updated):
 async def build_all(acs_year: int | None) -> None:
     await build_acs(acs_year=acs_year)
     await build_gis()
-    # await build_ckan()
+    await build_ckan()
 
 
 async def build_acs(
@@ -100,6 +104,7 @@ async def build_gis() -> None:
     county_gis_sql = await sql_repo.find_sql_by_geo_level_and_data_source("county", "gis")
 
     variable_map = await _get_variable_map('name', 'gis')
+    existing_variable_map = dict(variable_map)
     county_gis_updated, county_gis_new = await asyncio.to_thread(gis.fetch_gis_data, county_gis_sql, variable_map)
     await upsert_data(county_gis_updated, "county", "gis")
 
@@ -117,16 +122,18 @@ async def build_gis() -> None:
         bulk_new_data = await build_new_sql_variable_data(muni_gis_new, 'gis')
         await upsert_data(bulk_new_data, "municipality", "gis")
 
-    remove_stale_sql_vars(variable_map, muni_gis_updated + county_gis_updated)
+    await remove_stale_sql_vars(existing_variable_map, muni_gis_updated + county_gis_updated)
 
 
 async def build_ckan() -> None:
     variable_map = await _get_variable_map('name', 'ckan')
+    existing_variable_map = dict(variable_map)
     county_ckan_sql = await sql_repo.find_sql_by_geo_level_and_data_source("county", "ckan")
 
     county_ckan_updated, county_ckan_new = await asyncio.to_thread(ckan.fetch_ckan_data, county_ckan_sql, variable_map)
     await upsert_data(county_ckan_updated, "county", "ckan")
     if (len(county_ckan_new) > 0):
+        bulk_new_data = await build_new_sql_variable_data(county_ckan_new, 'ckan')
         await upsert_data(bulk_new_data, 'county', 'ckan')
         variable_map = await _get_variable_map('name', 'ckan')
 
@@ -139,7 +146,7 @@ async def build_ckan() -> None:
         bulk_new_data = await build_new_sql_variable_data(muni_ckan_new, 'ckan')
         await upsert_data(bulk_new_data, "municipality", "ckan")
 
-    await remove_stale_sql_vars(variable_map, county_ckan_updated + muni_ckan_updated)
+    await remove_stale_sql_vars(existing_variable_map, county_ckan_updated + muni_ckan_updated)
 
 
 async def build_regional() -> None:
