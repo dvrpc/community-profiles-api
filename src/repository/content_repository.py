@@ -44,7 +44,10 @@ async def find_by_geo(geo_level):
                                 'id', t.id,
                                 'label', t.label,
                                 'url_id', t.url_id,
-                                'content', c2.file,
+                                'content', COALESCE(
+                                    (SELECT c2.file FROM content c2 WHERE c2.topic_id = t.id ORDER BY c2.id LIMIT 1),
+                                    ''
+                                ),
                                 'citations', src_agg.citations,
                                 'products', tp_agg.products,
                                 'links', l_agg.links,
@@ -54,7 +57,6 @@ async def find_by_geo(geo_level):
                             ORDER BY t.sort_weight DESC
                         )
                         FROM topic t
-                        LEFT JOIN content c2 ON c2.topic_id = t.id
                         LEFT JOIN LATERAL (
                             SELECT COALESCE(array_agg(DISTINCT src.citation) FILTER (WHERE src.citation IS NOT NULL), '{}') AS citations
                             FROM topic_source ts
@@ -117,9 +119,21 @@ async def find_by_topic_id(topic_id: int):
     query = """
         SELECT c.id, c.file
         FROM content c
-        WHERE c.topic_id = %s;
+        WHERE c.topic_id = %s
+        ORDER BY c.id
+        LIMIT 1;
     """
     return await fetch_one(query, (topic_id,))
+
+
+async def find_by_topic_id_all(topic_id: int):
+    query = """
+        SELECT id, file, updated_at, last_edited_by
+        FROM content
+        WHERE topic_id = %s
+        ORDER BY id;
+    """
+    return await fetch_many(query, (topic_id,))
 
 
 async def update(id: int, text: str, last_edited_by: str = None):

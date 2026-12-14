@@ -5,6 +5,7 @@ import repository.viz_history_repository as viz_history_repo
 import services.viz as viz_service
 from services.viz_source import sync_viz_source
 from services.auth import require_admin
+from services.revalidate import revalidate_all
 from schemas.viz import VizCreate, VizUpdate
 import json
 
@@ -75,9 +76,10 @@ async def update_viz(id: int, viz: VizUpdate, admin=Depends(require_admin)):
 @router.post('')
 async def create_viz(viz: VizCreate, admin=Depends(require_admin)):
     res = await viz_repo.create(viz)
+    viz_id = res[0]
     if viz.source_ids is not None:
-        await sync_viz_source(id, viz.source_ids)
-    return res
+        await sync_viz_source(viz_id, viz.source_ids)
+    return viz_id
 
 
 @router.get('/{id}/history')
@@ -93,4 +95,5 @@ async def get_viz_history(id: int):
 @router.delete('/{id}')
 async def delete_viz(id: int, admin=Depends(require_admin)):
     res = await viz_repo.delete(id)
+    revalidate_all()
     return res
