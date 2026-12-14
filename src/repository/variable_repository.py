@@ -20,6 +20,26 @@ async def find_variables_by_data_source(data_source):
     return await fetch_many(query, (data_source, ))
 
 
+async def find_variables_by_geo_level(geo_level):
+    geoid_conditions = {
+        "region": "d.geoid IS NULL",
+        "county": "length(d.geoid) = 5",
+        "municipality": "length(d.geoid) = 10",
+    }
+    condition = geoid_conditions.get(geo_level)
+    if not condition:
+        return []
+
+    query = f"""
+        SELECT DISTINCT v.*
+        FROM variable v
+        JOIN data d ON d.variable_id = v.id
+        WHERE {condition}
+        ORDER BY v.name;
+    """
+    return await fetch_many(query)
+
+
 async def find_non_aggregateable_variables():
     query = "SELECT * FROM variable where aggregateable = FALSE;"
     return await fetch_many(query)

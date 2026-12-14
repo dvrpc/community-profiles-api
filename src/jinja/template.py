@@ -13,4 +13,14 @@ def format_number(num):
 
 BASE_DIR = Path(__file__).resolve().parent
 env = Environment(loader=FileSystemLoader(Path(BASE_DIR, 'templates')))
+
+
+def to_fixed(num, digits=1):
+    try:
+        return "{:,.{digits}f}".format(float(num), digits=int(digits))
+    except (TypeError, ValueError):
+        return ""
+
+
 env.filters['format_number'] = format_number
+env.filters['toFixed'] = to_fixed

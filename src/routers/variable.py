@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 
 import asyncio
@@ -22,7 +22,12 @@ async def get_variables():
 
 @router.get("/{geo_level}", response_model=List[Variable])
 async def get_variables_by_geo_level(geo_level: str):
-    return []
+    if geo_level not in ("region", "county", "municipality"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid geography level",
+        )
+    return await variable_repo.find_variables_by_geo_level(geo_level)
 
 
 @router.get("/{data_source}", response_model=List[Variable])
