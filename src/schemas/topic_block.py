@@ -28,4 +28,4 @@ class TopicBlockInput(BaseModel):
 
 class TopicBlocksUpdate(BaseModel):
     blocks: list[TopicBlockInput] = Field(
-        default_factory=list, description="Ordered topic blocks")
+        ..., min_length=1, description="Ordered topic blocks")

@@ -36,33 +36,6 @@ def format_block(row):
     }
 
 
-async def ensure_topic_blocks(topic_id: int):
-    """Initialize blocks from legacy content/viz rows if a topic has none."""
-    existing = await block_repo.find_by_topic(topic_id)
-    if existing:
-        return
-
-    content_rows = await content_repo.find_by_topic_id_all(topic_id)
-    viz_rows = await viz_repo.find_by_topic_id(topic_id)
-
-    if not content_rows:
-        content_res = await content_repo.create("", topic_id=topic_id)
-        content_rows = [{"id": content_res[0]}]
-
-    sort_weight = 0
-    for content_row in content_rows:
-        await block_repo.create(
-            topic_id, sort_weight, "text", "full", content_id=content_row["id"]
-        )
-        sort_weight += 1
-
-    for viz_row in viz_rows:
-        await block_repo.create(
-            topic_id, sort_weight, "viz", "full", viz_id=viz_row["id"]
-        )
-        sort_weight += 1
-
-
 async def initialize_topic_blocks(topic_id: int, content_id: int):
     await block_repo.create(
         topic_id, 0, "text", "full", content_id=content_id
@@ -73,7 +46,6 @@ async def get_topic_blocks(topic_id: int):
     topic = await topic_repo.find_one(topic_id)
     if not topic:
         return []
-    await ensure_topic_blocks(topic_id)
     rows = await block_repo.find_by_topic(topic_id)
     return [format_block(row) for row in rows]
 
@@ -82,6 +54,8 @@ async def update_topic_blocks(topic_id: int, blocks: list[TopicBlockInput]):
     topic = await topic_repo.find_one(topic_id)
     if not topic:
         raise ValueError("Topic not found")
+    if not blocks:
+        raise ValueError("A topic must have at least one block")
 
     existing = {
         row["id"]: row for row in await block_repo.find_by_topic(topic_id)

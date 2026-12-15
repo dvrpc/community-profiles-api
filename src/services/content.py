@@ -83,26 +83,14 @@ async def build_content(geo_level, profile):
         for subcategory in content['subcategories']:
             for topic in subcategory['topics']:
                 rows = blocks_by_topic.get(topic['id'], [])
-                if not rows:
-                    # Fallback for topics without blocks (legacy data).
-                    html_conversion, populated_content = render_template_content(
-                        topic['content'], profile
-                    )
-                    topic['content'] = populated_content
-                    topic['variables'] = get_template_variables(html_conversion)
-                    continue
-
                 blocks = []
                 variables = set()
-                first_text_html = None
 
                 for row in rows:
                     if row['block_type'] == 'text':
                         text_html, populated_text = render_template_content(
                             row['file'], profile
                         )
-                        if first_text_html is None:
-                            first_text_html = populated_text
                         blocks.append({
                             'id': row['id'],
                             'type': 'text',
@@ -119,7 +107,6 @@ async def build_content(geo_level, profile):
                         })
 
                 topic['blocks'] = blocks
-                topic['content'] = first_text_html or ''
                 topic['variables'] = variables
 
     return content_tree

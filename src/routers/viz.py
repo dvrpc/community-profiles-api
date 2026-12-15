@@ -2,6 +2,7 @@ from fastapi import APIRouter, Body, HTTPException, status, Depends
 import services.profile as profile_service
 import repository.viz_repository as viz_repo
 import repository.viz_history_repository as viz_history_repo
+import repository.topic_block_repository as topic_block_repo
 import services.viz as viz_service
 from services.viz_source import sync_viz_source
 from services.auth import require_admin
@@ -94,6 +95,14 @@ async def get_viz_history(id: int):
 
 @router.delete('/{id}')
 async def delete_viz(id: int, admin=Depends(require_admin)):
+    viz = await viz_repo.find_one_basic(id)
+    if viz is not None:
+        blocks = await topic_block_repo.find_by_topic(viz["topic_id"])
+        if len(blocks) == 1 and blocks[0]["viz_id"] == id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot delete the only block in a topic",
+            )
     res = await viz_repo.delete(id)
     revalidate_all()
     return res
