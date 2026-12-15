@@ -4,6 +4,7 @@ import asyncio
 from fastapi import HTTPException
 
 from services import acs, data_builder, variable as variable_service
+from services.computed_variable import refresh_all as refresh_computed_variables
 from services.revalidate import revalidate_all
 import repository.app_metadata_repository as app_settings_repo
 from schemas.app_metadata import AppMetadataCreate, AppMetadataUpdate
@@ -107,6 +108,7 @@ async def run_build(
         # await data_builder.build_regional()
         # await data_builder.recalibrate_variables()
         await variable_service.delete_stale_variables()
+        await refresh_computed_variables()
         revalidate_all()
 
         if category in {"acs", "all"}:

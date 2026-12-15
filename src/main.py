@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from routers import profile, content, viz, source, category, subcategory, topic, topic_block, variable, data_builder, sql, acs, app_metadata, link
+from routers import profile, content, viz, source, category, subcategory, topic, topic_block, variable, computed_variable, data_builder, sql, acs, app_metadata, link
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
@@ -57,6 +57,7 @@ app.include_router(subcategory.router)
 app.include_router(topic.router)
 app.include_router(topic_block.router)
 app.include_router(variable.router)
+app.include_router(computed_variable.router)
 app.include_router(data_builder.router)
 app.include_router(sql.router)
 app.include_router(acs.router)
