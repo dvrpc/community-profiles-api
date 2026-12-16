@@ -53,7 +53,6 @@ async def build_municipality_profile(geoid: str):
         profile,
         "municipality",
         geoid,
-        county_geoid=geoid[:5],
     )
     await computed_variable_service.merge_computed_variables(
         county_profile,

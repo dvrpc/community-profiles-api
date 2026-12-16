@@ -9,6 +9,44 @@ import services.computed_variable as variable_service
 router = APIRouter(prefix="/computed-variable")
 
 
+async def _reject_name_conflict(
+    name: str,
+    scope_level: str,
+    exclude_id: int | None = None,
+):
+    existing = await variable_repo.find_by_name(name)
+    conflicts = [
+        row
+        for row in existing
+        if row["id"] != exclude_id
+        and (
+            scope_level == "global"
+            or row["scope_level"] == "global"
+            or row["scope_level"] == scope_level
+        )
+    ]
+    if not conflicts:
+        return
+
+    if scope_level == "global":
+        detail = (
+            f"Computed variable '{name}' already exists; "
+            "global variable names must be unique across all scopes"
+        )
+    elif any(row["scope_level"] == "global" for row in conflicts):
+        detail = (
+            f"Computed variable name '{name}' is reserved by a global variable"
+        )
+    else:
+        detail = (
+            f"Computed variable '{name}' already exists for {scope_level} scope"
+        )
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=detail,
+    )
+
+
 @router.get("")
 async def get_computed_variables():
     return await variable_repo.find_all()
@@ -44,14 +82,14 @@ async def create_computed_variable(
     body: ComputedVariableBase,
     admin=Depends(require_admin),
 ):
-    existing = await variable_repo.find_by_name(body.name)
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Computed variable '{body.name}' already exists",
-        )
+    await _reject_name_conflict(body.name, body.scope_level)
     res = await variable_repo.create(body.model_dump())
-    result = await variable_service.refresh_variable(res["id"])
+    if not res:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create computed variable",
+        )
+    result = await variable_service.refresh_variable(res[0])
     revalidate_all()
     return result
 
@@ -68,14 +106,16 @@ async def update_computed_variable(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Computed variable not found",
         )
-    name_conflict = await variable_repo.find_by_name(body.name)
-    if name_conflict and name_conflict["id"] != id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Computed variable '{body.name}' already exists",
-        )
+    await _reject_name_conflict(body.name, body.scope_level, exclude_id=id)
+    needs_refresh = any(
+        existing[field] != getattr(body, field)
+        for field in ("definition", "engine", "scope_level")
+    )
     await variable_repo.update(id, body.model_dump())
-    result = await variable_service.refresh_variable(id)
+    if needs_refresh:
+        result = await variable_service.refresh_variable(id)
+    else:
+        result = await variable_repo.find_one(id)
     revalidate_all()
     return result
 
