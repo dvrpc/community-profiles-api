@@ -82,9 +82,7 @@ async def build_county_profile(geoid: str):
         profile, "county", geoid
     )
     await computed_variable_service.merge_computed_variables(
-        region_profile,
-        "region",
-        region_geo["geoid"] if region_geo else "1",
+        region_profile, "region"
     )
     return profile
 
@@ -101,7 +99,6 @@ async def build_region_profile():
     await computed_variable_service.merge_computed_variables(
         profile,
         "region",
-        region_geo["geoid"] if region_geo else "1",
     )
 
     return profile

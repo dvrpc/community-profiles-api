@@ -126,7 +126,7 @@ async def find_values_for_scope(geo_level: str, geoid: str | None):
             v.value
         FROM computed_variable cv
         JOIN computed_variable_value v ON v.variable_id = cv.id
-        WHERE (cv.scope_level = 'global' AND v.geoid IS NULL)
+        WHERE (cv.scope_level IN ('global', 'region') AND v.geoid IS NULL)
            OR (cv.scope_level = %s AND v.geoid = %s);
     """
     return await fetch_many(query, (geo_level, geoid))

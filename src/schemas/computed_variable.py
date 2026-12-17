@@ -42,7 +42,8 @@ class ComputedVariableValue(BaseModel):
 
 
 class ComputedVariableTestResult(BaseModel):
-    values: list[ComputedVariableValue]
+    value: Any = None
+    values: Optional[list[ComputedVariableValue]] = None
     count: int
     truncated: bool
 

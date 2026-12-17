@@ -95,19 +95,19 @@ async def _run_query(definition: dict):
 def _extract_row(row: dict, geoid: str | None = None):
     if "value" not in row:
         raise ValueError("Query must return a 'value' column")
-    return {
-        "geoid": geoid,
-        "value": _to_jsonable(row.get("value")),
-    }
+    extracted = {"value": _to_jsonable(row.get("value"))}
+    if geoid is not None:
+        extracted["geoid"] = geoid
+    return extracted
 
 
 def _normalize_result(definition: dict, rows: list[dict]):
     scope = definition["scope_level"]
 
-    if scope == "global":
+    if scope in ("global", "region"):
         if len(rows) != 1:
             raise ValueError(
-                "Batch queries with global scope must return exactly one row"
+                "Batch queries with global or regional scope must return exactly one row"
             )
         return [_extract_row(rows[0])]
 
@@ -138,6 +138,14 @@ async def test_computed_variable(body: ComputedVariableTest):
     definition = body.model_dump()
     values = await _execute_definition(definition)
     count = len(values)
+
+    if definition["scope_level"] in ("global", "region"):
+        return {
+            "value": values[0]["value"],
+            "count": count,
+            "truncated": False,
+        }
+
     return {
         "values": values[:MAX_TEST_VALUES],
         "count": count,
