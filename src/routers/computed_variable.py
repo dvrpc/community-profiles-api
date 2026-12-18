@@ -9,44 +9,6 @@ import services.computed_variable as variable_service
 router = APIRouter(prefix="/computed-variable")
 
 
-async def _reject_name_conflict(
-    name: str,
-    scope_level: str,
-    exclude_id: int | None = None,
-):
-    existing = await variable_repo.find_by_name(name)
-    conflicts = [
-        row
-        for row in existing
-        if row["id"] != exclude_id
-        and (
-            scope_level == "global"
-            or row["scope_level"] == "global"
-            or row["scope_level"] == scope_level
-        )
-    ]
-    if not conflicts:
-        return
-
-    if scope_level == "global":
-        detail = (
-            f"Computed variable '{name}' already exists; "
-            "global variable names must be unique across all scopes"
-        )
-    elif any(row["scope_level"] == "global" for row in conflicts):
-        detail = (
-            f"Computed variable name '{name}' is reserved by a global variable"
-        )
-    else:
-        detail = (
-            f"Computed variable '{name}' already exists for {scope_level} scope"
-        )
-    raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail=detail,
-    )
-
-
 @router.get("")
 async def get_computed_variables():
     return await variable_repo.find_all()
@@ -82,7 +44,14 @@ async def create_computed_variable(
     body: ComputedVariableBase,
     admin=Depends(require_admin),
 ):
-    await _reject_name_conflict(body.name, body.scope_level)
+    try:
+        await variable_service.reject_name_conflict(
+            body.name, body.scope_level
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     res = await variable_repo.create(body.model_dump())
     if not res:
         raise HTTPException(
@@ -106,7 +75,14 @@ async def update_computed_variable(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Computed variable not found",
         )
-    await _reject_name_conflict(body.name, body.scope_level, exclude_id=id)
+    try:
+        await variable_service.reject_name_conflict(
+            body.name, body.scope_level, exclude_id=id
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     needs_refresh = any(
         existing[field] != getattr(body, field)
         for field in ("definition", "engine", "scope_level")
