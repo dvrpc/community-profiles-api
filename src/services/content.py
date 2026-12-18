@@ -3,6 +3,7 @@ import logging
 
 
 import repository.content_repository as content_repo
+import repository.topic_block_repository as topic_block_repo
 
 
 from jinja.template import env
@@ -54,25 +55,63 @@ def populate_template(html_conversion, profile):
     return rendered_html
 
 
+def render_template_content(markdown, profile):
+    html_conversion = mistune.html(markdown or '')
+    return html_conversion, populate_template(html_conversion, profile)
+
+
 async def build_content(geo_level, profile):
     content_tree = await content_repo.find_by_geo(geo_level)
+
+    topic_ids = [
+        topic['id']
+        for content in content_tree
+        for subcategory in content['subcategories']
+        for topic in subcategory['topics']
+    ]
+    block_rows = await topic_block_repo.find_by_topic_ids_with_content(topic_ids)
+    blocks_by_topic = {}
+    for row in block_rows:
+        blocks_by_topic.setdefault(row['topic_id'], []).append(row)
+
     for content in content_tree:
-        html_conversion = mistune.html(content['content'])
-        populated_content = populate_template(html_conversion, profile)
+        _, populated_content = render_template_content(
+            content['content'], profile
+        )
         content['content'] = populated_content
 
         for subcategory in content['subcategories']:
             for topic in subcategory['topics']:
-                html_conversion = mistune.html(topic['content'])
-                populated_content = populate_template(html_conversion, profile)
-                topic['content'] = populated_content
-                topic['variables'] = get_template_variables(html_conversion)
+                rows = blocks_by_topic.get(topic['id'], [])
+                blocks = []
+                variables = set()
 
+                for row in rows:
+                    if row['block_type'] == 'text':
+                        text_html, populated_text = render_template_content(
+                            row['file'], profile
+                        )
+                        blocks.append({
+                            'id': row['id'],
+                            'type': 'text',
+                            'width': row['width'],
+                            'html': populated_text,
+                        })
+                        variables |= get_template_variables(text_html)
+                    else:
+                        blocks.append({
+                            'id': row['id'],
+                            'type': 'viz',
+                            'width': row['width'],
+                            'viz_id': row['viz_id'],
+                        })
+
+                topic['blocks'] = blocks
+                topic['variables'] = variables
 
     return content_tree
 
 
 async def build_single_content(template: str, profile):
-    html_conversion = mistune.html(template)
-    populated_content = populate_template(html_conversion, profile)
+    _, populated_content = render_template_content(template, profile)
     return populated_content

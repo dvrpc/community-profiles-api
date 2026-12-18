@@ -49,3 +49,4 @@ coverage.xml
 # Other common ignored files
 tmp/
 comm_profiles*
+migrations/*

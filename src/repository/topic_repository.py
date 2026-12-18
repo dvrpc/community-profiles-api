@@ -5,14 +5,14 @@ async def find_tree(geo_level):
     query = """
         SELECT
             t.id AS topic_id, t.url_id AS topic, t.url_id AS topic_url_id, t.label AS topic_label,
-            t.sort_weight, c.id AS content_id,
+            t.sort_weight,
+            (SELECT c.id FROM content c WHERE c.topic_id = t.id ORDER BY c.id LIMIT 1) AS content_id,
             s.id AS subcategory_id, s.url_id AS subcategory, s.url_id AS subcategory_url_id,
             s.label AS subcategory_label, s.sort_weight AS subcategory_sort_weight,
             cat.url_id AS category, cat.url_id AS category_url_id, cat.label AS category_label, cat.id AS category_id
         FROM topic t
         JOIN subcategory s ON s.id = t.subcategory_id
         JOIN category cat ON cat.id = s.category_id
-        LEFT JOIN content c ON c.topic_id = t.id
         WHERE s.geo_level = %s
         ORDER BY cat.sort_weight DESC, s.sort_weight DESC, t.sort_weight DESC;
     """

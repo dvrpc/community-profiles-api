@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Body, HTTPException, status, Depends
+from jinja2 import TemplateError
 import services.profile as profile_service
 import repository.content_repository as content_repo
 import repository.content_history_repository as content_history_repo
@@ -65,7 +66,13 @@ async def get_content_preview(geo_level: str, geoid: str = None, body: str = Bod
         else:
             profile = await profile_service.build_municipality_profile(geoid)
 
-    template = await content_service.build_single_content(body, profile)
+    try:
+        template = await content_service.build_single_content(body, profile)
+    except TemplateError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Template error: {e}",
+        )
     return template
 
 

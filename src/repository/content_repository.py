@@ -6,7 +6,7 @@ log = logging.getLogger(__name__)
 
 
 async def find_by_geo(geo_level):
-    """Return topic content for a geography level using content.topic_id."""
+    """Return content tree for a geography level."""
     query = """
         SELECT
             c.id,
@@ -44,7 +44,6 @@ async def find_by_geo(geo_level):
                                 'id', t.id,
                                 'label', t.label,
                                 'url_id', t.url_id,
-                                'content', c2.file,
                                 'citations', src_agg.citations,
                                 'products', tp_agg.products,
                                 'links', l_agg.links,
@@ -54,7 +53,6 @@ async def find_by_geo(geo_level):
                             ORDER BY t.sort_weight DESC
                         )
                         FROM topic t
-                        LEFT JOIN content c2 ON c2.topic_id = t.id
                         LEFT JOIN LATERAL (
                             SELECT COALESCE(array_agg(DISTINCT src.citation) FILTER (WHERE src.citation IS NOT NULL), '{}') AS citations
                             FROM topic_source ts
@@ -117,7 +115,9 @@ async def find_by_topic_id(topic_id: int):
     query = """
         SELECT c.id, c.file
         FROM content c
-        WHERE c.topic_id = %s;
+        WHERE c.topic_id = %s
+        ORDER BY c.id
+        LIMIT 1;
     """
     return await fetch_one(query, (topic_id,))
 

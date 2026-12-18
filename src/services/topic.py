@@ -4,6 +4,7 @@ from schemas.topic import TopicCreate, TopicPropertiesUpdate
 import repository.topic_repository as topic_repo
 import repository.content_repository as content_repo
 import services.revalidate as revalidation_service
+import services.topic_block as topic_block_service
 from services.topic_product import sync_content_product
 from services.topic_source import sync_topic_source
 from services.link import apply_link_mutations
@@ -23,6 +24,7 @@ async def create_topic(topic: TopicCreate):
 
     content_res = await content_repo.create("", topic_id=topic_id)
     log.info(f"Created empty content {content_res[0]} for topic: {topic_id}")
+    await topic_block_service.initialize_topic_blocks(topic_id, content_res[0])
 
     revalidation_service.revalidate_all()
     return res
